@@ -1,0 +1,7 @@
+kelompok,jumlah_dokumen,jumlah_fitur,jumlah_nilai_nonzero,sparsity_persen,file_matriks,file_kosakata
+A1_Q1,29,2919,4405,94.79628120163967,hasil_tfidf\matriks\tfidf_A1_Q1.npz,hasil_tfidf\kosakata\vocab_A1_Q1.csv
+A1_Q2,29,2081,3299,94.53346368622513,hasil_tfidf\matriks\tfidf_A1_Q2.npz,hasil_tfidf\kosakata\vocab_A1_Q2.csv
+A1_Q3,29,1899,2848,94.82849412576492,hasil_tfidf\matriks\tfidf_A1_Q3.npz,hasil_tfidf\kosakata\vocab_A1_Q3.csv
+A2_Q1,34,2793,4745,95.00326446368021,hasil_tfidf\matriks\tfidf_A2_Q1.npz,hasil_tfidf\kosakata\vocab_A2_Q1.csv
+A2_Q2,34,2415,4359,94.69126781147241,hasil_tfidf\matriks\tfidf_A2_Q2.npz,hasil_tfidf\kosakata\vocab_A2_Q2.csv
+A2_Q3,34,2256,3591,95.31836670838548,hasil_tfidf\matriks\tfidf_A2_Q3.npz,hasil_tfidf\kosakata\vocab_A2_Q3.csv

@@ -1,0 +1,19 @@
+KESIMPULAN HASIL PENELITIAN
+============================================================
+
+1. Dataset penelitian terdiri dari 63 mahasiswa.
+   Mahasiswa A1 sebanyak 29 dan A2 sebanyak 34.
+
+2. Jumlah dokumen jawaban yang dianalisis sebanyak 189 dokumen.
+
+3. Perhitungan dilakukan pada enam kelompok pertanyaan, dengan total 2901 pasangan jawaban.
+
+4. Kelompok dengan rata-rata Cosine Similarity tertinggi adalah A2_Q2 dengan nilai 0.105873.
+
+5. Kelompok dengan rata-rata Cosine Similarity terendah adalah A1_Q3 dengan nilai 0.057283.
+
+6. Hasil perbandingan menunjukkan bahwa rata-rata similarity A2 lebih tinggi daripada A1 pada Q1, Q2, dan Q3.
+
+7. Hasil tersebut merupakan gambaran deskriptif kemiripan tekstual jawaban berdasarkan pembobotan TF-IDF dan perhitungan Cosine Similarity.
+
+8. Skor Cosine Similarity tidak secara langsung menunjukkan kesamaan makna, plagiarisme, atau kecurangan akademik.
