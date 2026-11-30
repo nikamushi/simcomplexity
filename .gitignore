@@ -1,7 +1,54 @@
+# Local-only agent tooling
 /.agents/
+/AGENTS.md
 /TASK.md
 /graphify-out/
-/AGENTS.md
 /docs/agents/
 /skills-lock.json
 /.scratch/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / Vite
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Runtime databases
+/app/backend/*.db
+/app/backend/*.db-*
+/app/backend/*.sqlite
+/app/backend/*.sqlite3
+/app/storage/**/*.db
+/app/storage/**/*.db-*
+/app/storage/**/*.sqlite
+/app/storage/**/*.sqlite3
+
+# Analysis results, uploads, temporary files, and backups
+/app/storage/analyses/*
+!/app/storage/analyses/.gitkeep
+/app/storage/backups/*
+!/app/storage/backups/.gitkeep
+/app/storage/temp/*
+!/app/storage/temp/.gitkeep
+
+# Local logs
+*.log
