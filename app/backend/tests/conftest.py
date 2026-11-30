@@ -16,11 +16,38 @@ os.environ["SIMCOMPLEXITY_DATABASE_URL"] = (
 )
 
 
+@pytest.fixture(scope="session", autouse=True)
+def migrated_database():
+    """Apply the real migrations once so tests exercise the shipped schema."""
+    from alembic import command
+    from alembic.config import Config
+
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    config.set_main_option("sqlalchemy.url", os.environ["SIMCOMPLEXITY_DATABASE_URL"])
+    command.upgrade(config, "head")
+    yield
+
+
 @pytest.fixture()
-def client():
+def client(migrated_database):
     from fastapi.testclient import TestClient
 
     from app.main import app
 
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture(autouse=True)
+def clean_database(migrated_database):
+    """Keep each test isolated without recreating the schema."""
+    from sqlalchemy import text
+
+    from app.core.database import engine
+
+    yield
+
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM analyses"))
+        connection.execute(text("DELETE FROM datasets"))

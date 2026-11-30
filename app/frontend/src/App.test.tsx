@@ -22,9 +22,20 @@ function renderApp(initialPath = "/") {
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => healthyBackend,
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/datasets")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [],
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => healthyBackend,
+      };
     }),
   );
 });

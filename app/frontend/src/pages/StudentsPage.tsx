@@ -1,18 +1,283 @@
+import { useMemo, useState } from "react";
+import type { FormEvent } from "react";
+
 import { PageHeader } from "../components/PageHeader";
+import { useDatasets } from "../hooks/useDatasets";
+import type { Dataset } from "../types/dataset";
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function SummaryCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="summary-card">
+      <p className="summary-card__label">{label}</p>
+      <p className="summary-card__value">{value}</p>
+    </div>
+  );
+}
 
 export function StudentsPage() {
+  const { state, reload, create, remove } = useDatasets();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Dataset | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const selected = useMemo(() => {
+    if (state.items.length === 0) {
+      return null;
+    }
+    return (
+      state.items.find((item) => item.id === selectedId) ?? state.items[0]
+    );
+  }, [state.items, selectedId]);
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("name") ?? "").trim();
+    const description = String(form.get("description") ?? "").trim();
+
+    if (!name) {
+      setFormError("Nama dataset wajib diisi.");
+      return;
+    }
+
+    setFormError(null);
+    try {
+      const dataset = await create({
+        name,
+        description: description || null,
+      });
+      setSelectedId(dataset.id);
+      setIsCreating(false);
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Gagal membuat dataset.",
+      );
+    }
+  }
+
+  async function handleDelete() {
+    if (!pendingDelete) {
+      return;
+    }
+
+    setActionError(null);
+    try {
+      await remove(pendingDelete.id);
+      setSelectedId(null);
+      setPendingDelete(null);
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Gagal menghapus dataset.",
+      );
+    }
+  }
+
   return (
     <section className="page">
       <PageHeader
         title="Data Mahasiswa"
-        description="Pilih dataset, lalu telusuri NIM, tipe A1/A2, dan kelengkapan jawaban Q1–Q3."
+        description="Kelola dataset dan lihat mahasiswa yang berhasil diekstrak dari notebook."
       />
-      <div className="placeholder-card">
-        <p>Belum ada dataset.</p>
-        <p className="muted">
-          Dataset akan muncul di sini setelah notebook divalidasi.
-        </p>
+
+      <div className="dataset-toolbar">
+        {state.items.length > 0 ? (
+          <label className="field">
+            <span className="field__label">Dataset</span>
+            <select
+              className="field__control"
+              value={selected?.id ?? ""}
+              onChange={(event) => setSelectedId(event.target.value)}
+            >
+              {state.items.map((dataset) => (
+                <option key={dataset.id} value={dataset.id}>
+                  {dataset.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="muted">Belum ada dataset.</p>
+        )}
+
+        <button
+          type="button"
+          className="button button--primary"
+          onClick={() => {
+            setFormError(null);
+            setIsCreating((open) => !open);
+          }}
+        >
+          {isCreating ? "Batal" : "Tambah Dataset"}
+        </button>
       </div>
+
+      {isCreating && (
+        <form className="panel" onSubmit={handleCreate} aria-label="Form dataset">
+          <h2 className="panel__title">Dataset baru</h2>
+          <label className="field">
+            <span className="field__label">Nama dataset</span>
+            <input
+              className="field__control"
+              name="name"
+              maxLength={200}
+              required
+              autoFocus
+              placeholder="Contoh: UTS A1 2025"
+            />
+          </label>
+          <label className="field">
+            <span className="field__label">Deskripsi (opsional)</span>
+            <input
+              className="field__control"
+              name="description"
+              placeholder="Kelas, mata kuliah, atau catatan singkat"
+            />
+          </label>
+          {formError && (
+            <p className="form-error" role="alert">
+              {formError}
+            </p>
+          )}
+          <div className="panel__actions">
+            <button type="submit" className="button button--primary">
+              Simpan dataset
+            </button>
+          </div>
+        </form>
+      )}
+
+      {state.phase === "loading" && (
+        <p className="muted" role="status">
+          Memuat dataset...
+        </p>
+      )}
+
+      {state.phase === "error" && (
+        <div className="panel panel--error" role="alert">
+          <p>{state.message}</p>
+          <div className="panel__actions">
+            <button
+              type="button"
+              className="button"
+              onClick={() => void reload()}
+            >
+              Coba lagi
+            </button>
+          </div>
+        </div>
+      )}
+
+      {actionError && (
+        <p className="form-error" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      {state.phase === "ready" && state.items.length === 0 && (
+        <div className="placeholder-card">
+          <p>Belum ada dataset.</p>
+          <p className="muted">
+            Buat dataset terlebih dahulu, lalu unggah notebook pada tahap
+            berikutnya.
+          </p>
+        </div>
+      )}
+
+      {selected && (
+        <>
+          <section aria-labelledby="dataset-summary-heading">
+            <h2 id="dataset-summary-heading" className="section-title">
+              Ringkasan {selected.name}
+            </h2>
+            <p className="muted">
+              Dibuat {formatDate(selected.created_at)}
+              {selected.description ? ` · ${selected.description}` : ""}
+            </p>
+            <div className="summary-grid">
+              <SummaryCard label="File notebook" value={String(selected.file_count)} />
+              <SummaryCard
+                label="Mahasiswa"
+                value={String(selected.student_count)}
+              />
+              <SummaryCard label="Tipe A1" value="—" />
+              <SummaryCard label="Tipe A2" value="—" />
+            </div>
+            <p className="muted">
+              Distribusi A1/A2 dan kelengkapan jawaban terisi setelah notebook
+              diunggah.
+            </p>
+          </section>
+
+          <section aria-labelledby="student-table-heading">
+            <h2 id="student-table-heading" className="section-title">
+              Daftar mahasiswa
+            </h2>
+            <div className="placeholder-card">
+              <p>Belum ada mahasiswa pada dataset ini.</p>
+              <p className="muted">
+                Unggah notebook untuk mengisi NIM, tipe tugas, dan jawaban
+                Q1-Q3.
+              </p>
+            </div>
+          </section>
+
+          <div className="danger-zone">
+            <button
+              type="button"
+              className="button button--danger"
+              onClick={() => {
+                setActionError(null);
+                setPendingDelete(selected);
+              }}
+            >
+              Hapus dataset
+            </button>
+          </div>
+        </>
+      )}
+
+      {pendingDelete && (
+        <div className="dialog-backdrop">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-dataset-title"
+            className="dialog"
+          >
+            <h2 id="delete-dataset-title">Hapus dataset “{pendingDelete.name}”?</h2>
+            <ul className="dialog__list">
+              <li>Data keanggotaan mahasiswa pada dataset ini akan dihapus.</li>
+              <li>Riwayat analisis yang sudah dibuat tetap tersedia.</li>
+              <li>Snapshot metadata dataset pada riwayat analisis dipertahankan.</li>
+            </ul>
+            <div className="dialog__actions">
+              <button
+                type="button"
+                className="button"
+                onClick={() => setPendingDelete(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="button button--danger"
+                onClick={() => void handleDelete()}
+              >
+                Hapus dataset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

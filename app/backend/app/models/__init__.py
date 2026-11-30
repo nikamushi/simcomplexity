@@ -2,4 +2,7 @@
 
 from sqlmodel import SQLModel
 
-__all__ = ["SQLModel"]
+from app.models.analysis import Analysis
+from app.models.dataset import Dataset
+
+__all__ = ["SQLModel", "Analysis", "Dataset"]

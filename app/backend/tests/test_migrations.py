@@ -14,15 +14,27 @@ def alembic_config(database_url: str) -> Config:
     return config
 
 
-def test_alembic_upgrade_head_creates_baseline_revision(tmp_path):
+def test_alembic_upgrade_head_creates_current_schema(tmp_path):
     database_url = f"sqlite:///{tmp_path / 'migration.db'}"
 
     command.upgrade(alembic_config(database_url), "head")
 
     engine = create_engine(database_url)
-    assert "alembic_version" in inspect(engine).get_table_names()
+    tables = set(inspect(engine).get_table_names())
+    assert {"alembic_version", "datasets", "analyses"} <= tables
+
     with engine.connect() as connection:
         version = connection.exec_driver_sql(
             "SELECT version_num FROM alembic_version"
         ).scalar()
-    assert version == "0001_baseline"
+    assert version == "0002_datasets_analyses"
+
+
+def test_alembic_downgrade_returns_to_baseline(tmp_path):
+    database_url = f"sqlite:///{tmp_path / 'downgrade.db'}"
+
+    command.upgrade(alembic_config(database_url), "head")
+    command.downgrade(alembic_config(database_url), "0001_baseline")
+
+    engine = create_engine(database_url)
+    assert "datasets" not in inspect(engine).get_table_names()
