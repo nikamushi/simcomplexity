@@ -4,7 +4,7 @@ import csv
 import json
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
@@ -22,15 +22,44 @@ def get_service(session: Session = Depends(get_session)) -> AnalysisService:
     return AnalysisService(session, settings.storage_dir)
 
 
+@router.post("/validate")
+def validate_analysis(dataset_id: str, session: Session = Depends(get_session)) -> dict:
+    try:
+        dataset = DatasetService(session).get(dataset_id)
+    except DatasetNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return {
+        "dataset_id": dataset.id,
+        "dataset_name": dataset.name,
+        "student_count": dataset.student_count,
+        "file_count": dataset.file_count,
+        "ready": dataset.student_count > 0,
+    }
+
+
 @router.post("", response_model=AnalysisRead, status_code=status.HTTP_201_CREATED)
 def create_analysis(
     dataset_id: str,
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
 ) -> AnalysisRead:
     try:
         dataset = DatasetService(session).get(dataset_id)
-        return AnalysisService(session, settings.storage_dir).create(dataset)
+        if dataset.student_count == 0:
+            raise HTTPException(status_code=409, detail="Dataset belum memiliki mahasiswa untuk dianalisis.")
+        service = AnalysisService(session, settings.storage_dir)
+        pending = service.create_pending(dataset)
+        background_tasks.add_task(service.run, pending)
+        return pending
     except DatasetNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@router.get("/{analysis_id}/status", response_model=AnalysisRead)
+def get_status(analysis_id: str, service: AnalysisService = Depends(get_service)) -> AnalysisRead:
+    try:
+        return service.get(analysis_id)
+    except AnalysisNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
 
 

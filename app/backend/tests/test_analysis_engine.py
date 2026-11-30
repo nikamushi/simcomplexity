@@ -44,13 +44,28 @@ def fixture_189(client):
     return dataset_id
 
 
+def run_analysis(client, dataset_id):
+    pending = client.post("/api/analyses", params={"dataset_id": dataset_id}).json()
+
+    from sqlmodel import Session
+    from app.core.database import engine
+    from app.services.analysis_service import AnalysisService
+
+    with Session(engine) as session:
+        service = AnalysisService(session, settings.storage_dir)
+        stored = service.get(pending["id"])
+        service.run(stored)
+
+    return pending["id"]
+
+
 def test_baseline_189_groups_have_2901_unique_pairs(client):
     dataset_id = fixture_189(client)
 
     response = client.post("/api/analyses", params={"dataset_id": dataset_id})
 
     assert response.status_code == 201
-    analysis_id = response.json()["id"]
+    analysis_id = run_analysis(client, dataset_id)
 
     summary = client.get(f"/api/analyses/{analysis_id}/summary")
     assert summary.status_code == 200
@@ -68,7 +83,7 @@ def test_baseline_189_groups_have_2901_unique_pairs(client):
 
 def test_result_artifacts_are_written_below_storage(client):
     dataset_id = fixture_189(client)
-    analysis_id = client.post("/api/analyses", params={"dataset_id": dataset_id}).json()["id"]
+    analysis_id = run_analysis(client, dataset_id)
 
     root = settings.storage_dir / "analyses" / analysis_id
     assert (root / "metadata.json").exists()
@@ -79,7 +94,7 @@ def test_result_artifacts_are_written_below_storage(client):
 
 def test_answers_and_pair_detail_endpoints(client):
     dataset_id = fixture_189(client)
-    analysis_id = client.post("/api/analyses", params={"dataset_id": dataset_id}).json()["id"]
+    analysis_id = run_analysis(client, dataset_id)
 
     answers = client.get(f"/api/analyses/{analysis_id}/groups/A1_Q1/answers")
     assert answers.status_code == 200
@@ -97,6 +112,6 @@ def test_unknown_analysis_and_group(client):
     assert client.get("/api/analyses/missing").status_code == 404
 
     dataset_id = fixture_189(client)
-    analysis_id = client.post("/api/analyses", params={"dataset_id": dataset_id}).json()["id"]
+    analysis_id = run_analysis(client, dataset_id)
 
     assert client.get(f"/api/analyses/{analysis_id}/groups/A1_Q4/pairs").status_code == 404

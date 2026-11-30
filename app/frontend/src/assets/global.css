@@ -247,6 +247,28 @@ a {
   font-weight: 600;
 }
 
+/* Analysis progress */
+.progress-track {
+  width: 100%;
+  height: 14px;
+  overflow: hidden;
+  background: var(--color-warm-ivory);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 999px;
+}
+
+.progress-value {
+  height: 100%;
+  background: var(--color-neon-green);
+  border-right: var(--border-width) solid var(--color-border);
+  transition: width 180ms ease;
+}
+
+.success-text {
+  color: var(--color-success);
+  font-weight: 700;
+}
+
 /* Upload and validation */
 .upload-panel {
   border-inline-start: 6px solid var(--color-electric-blue);

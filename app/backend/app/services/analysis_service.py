@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import csv
 import json
-from datetime import timezone
+import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlmodel import Session, select
@@ -13,6 +14,10 @@ from app.models.dataset import Dataset
 from app.models.student import DatasetStudent
 
 
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class AnalysisNotFoundError(Exception):
     pass
 
@@ -21,6 +26,86 @@ class AnalysisService:
     def __init__(self, session: Session, storage_dir: Path) -> None:
         self.session = session
         self.storage_dir = storage_dir
+
+    def create_pending(self, dataset: Dataset) -> Analysis:
+        analysis = Analysis(
+            dataset_id=dataset.id,
+            dataset_name_snapshot=dataset.name,
+            status="pending",
+            progress=0,
+            current_stage="Menunggu eksekusi",
+            file_count_snapshot=dataset.file_count,
+            student_count_snapshot=dataset.student_count,
+            type_distribution_snapshot=json.dumps({"A1": 0, "A2": 0}),
+            tfidf_config_snapshot=json.dumps(
+                {
+                    "tokenizer": "o\\s*\\([^)]*\\)|[a-z]+\\d*|\\d+",
+                    "token_pattern": None,
+                    "lowercase": False,
+                    "ngram_range": [1, 2],
+                    "use_idf": True,
+                    "smooth_idf": True,
+                    "sublinear_tf": False,
+                    "norm": "l2",
+                    "min_df": 1,
+                }
+            ),
+        )
+        self.session.add(analysis)
+        self.session.commit()
+        self.session.refresh(analysis)
+        return analysis
+
+    def run(self, analysis: Analysis) -> Analysis:
+        dataset = self.session.get(Dataset, analysis.dataset_id) if analysis.dataset_id else None
+        if dataset is None:
+            raise AnalysisNotFoundError("Dataset sumber tidak lagi tersedia.")
+
+        analysis.status = "processing"
+        analysis.progress = 10
+        analysis.current_stage = "Menyiapkan dokumen"
+        analysis.started_at = utc_now()
+        analysis.updated_at = utc_now()
+        analysis.error_message = None
+        self.session.add(analysis)
+        self.session.commit()
+        self.session.refresh(analysis)
+
+        try:
+            completed = self.create(dataset)
+            completed_root = self.storage_dir / "analyses" / completed.id
+            pending_root = self.storage_dir / "analyses" / analysis.id
+            if pending_root.exists():
+                shutil.rmtree(pending_root)
+            shutil.copytree(completed_root, pending_root)
+
+            metadata_path = pending_root / "metadata.json"
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            metadata["analysis_id"] = analysis.id
+            metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+
+            analysis.status = completed.status
+            analysis.progress = completed.progress
+            analysis.current_stage = completed.current_stage
+            analysis.completed_at = completed.completed_at
+            analysis.result_path = f"analyses/{analysis.id}"
+            analysis.type_distribution_snapshot = completed.type_distribution_snapshot
+            analysis.updated_at = utc_now()
+            self.session.delete(completed)
+            self.session.add(analysis)
+            self.session.commit()
+            self.session.refresh(analysis)
+            return analysis
+        except Exception as error:
+            analysis.status = "failed"
+            analysis.progress = 0
+            analysis.current_stage = "Gagal"
+            analysis.error_message = str(error)
+            analysis.updated_at = utc_now()
+            self.session.add(analysis)
+            self.session.commit()
+            self.session.refresh(analysis)
+            return analysis
 
     def create(self, dataset: Dataset) -> Analysis:
         analysis = Analysis(
