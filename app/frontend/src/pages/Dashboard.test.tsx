@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+
+import { DashboardPage } from "./DashboardPage";
+import { AboutPage } from "./AboutPage";
+
+function response(body: unknown, ok = true) {
+  return { ok, status: ok ? 200 : 500, json: async () => body } as Response;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Dashboard and About", () => {
+  it("shows dashboard empty state when no dataset exists", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response([]))
+      .mockResolvedValueOnce(response([])));
+
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+
+    expect(await screen.findByText(/belum ada dataset/i)).toBeInTheDocument();
+  });
+
+  it("shows summary cards and history for available data", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response([{ id:"d1", name:"UTS", description:null, file_count:43, student_count:63, created_at:"2026-01-01T00:00:00Z", updated_at:"2026-01-01T00:00:00Z" }]))
+      .mockResolvedValueOnce(response([{ id:"a1", dataset_id:"d1", dataset_name_snapshot:"UTS", status:"completed", progress:100, current_stage:"Selesai", file_count_snapshot:43, student_count_snapshot:63, result_path:"analyses/a1", created_at:"2026-01-01T00:00:00Z", started_at:null, completed_at:"2026-01-01T00:01:00Z" }]))
+      .mockResolvedValueOnce(response({
+        summary:[{group:"A1_Q1", count:"406", minimum:"0", maximum:"1", average:"0.5", median:"0.4", standard_deviation:"0.1"}],
+        metadata:{groups:{A1_Q1:{pairs:[{pair_id:"1__2", nim_left:"1", nim_right:"2", similarity:0.95}]}}},
+      })));
+
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+
+    expect(await screen.findByText("Statistik similarity")).toBeInTheDocument();
+    expect(screen.getAllByText("A1_Q1").length).toBeGreaterThan(0);
+    expect(screen.getByText("Riwayat terbaru")).toBeInTheDocument();
+  });
+
+  it("shows research context and limitations", () => {
+    render(<AboutPage />);
+
+    expect(screen.getByText(/gambaran penelitian/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /batasan interpretasi/i })).toBeInTheDocument();
+    expect(screen.getByText(/bukan bukti plagiarisme/i)).toBeInTheDocument();
+  });
+});

@@ -11,6 +11,7 @@ from sqlmodel import Session
 from app.core.config import settings
 from app.core.database import get_session
 from app.core.exceptions import DatasetNotFoundError
+from app.models.analysis import Analysis
 from app.schemas.analysis import AnalysisRead, GroupSummary, PairRead
 from app.services.analysis_service import AnalysisNotFoundError, AnalysisService
 from app.services.dataset_service import DatasetService
@@ -61,6 +62,29 @@ def get_status(analysis_id: str, service: AnalysisService = Depends(get_service)
         return service.get(analysis_id)
     except AnalysisNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@router.get("", response_model=list[AnalysisRead])
+def list_analyses(session: Session = Depends(get_session)) -> list[AnalysisRead]:
+    from sqlmodel import select
+    analyses = list(session.exec(select(Analysis).order_by(Analysis.created_at.desc())).all())
+    return [
+        AnalysisRead(
+            id=item.id,
+            dataset_id=item.dataset_id,
+            dataset_name_snapshot=item.dataset_name_snapshot,
+            status=item.status,
+            progress=item.progress,
+            current_stage=item.current_stage,
+            file_count_snapshot=item.file_count_snapshot,
+            student_count_snapshot=item.student_count_snapshot,
+            result_path=item.result_path,
+            created_at=item.created_at,
+            started_at=item.started_at,
+            completed_at=item.completed_at,
+        )
+        for item in analyses
+    ]
 
 
 @router.get("/{analysis_id}", response_model=AnalysisRead)
