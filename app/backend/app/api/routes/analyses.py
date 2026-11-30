@@ -56,6 +56,40 @@ def create_analysis(
         raise HTTPException(status_code=404, detail=str(error)) from error
 
 
+@router.delete("/{analysis_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_analysis(
+    analysis_id: str,
+    session: Session = Depends(get_session),
+) -> None:
+    service = AnalysisService(session, settings.storage_dir)
+    try:
+        analysis = service.get(analysis_id)
+    except AnalysisNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+    if analysis.result_path:
+        import shutil
+        from pathlib import Path
+
+        root = settings.storage_dir.resolve()
+        target = (root / analysis.result_path).resolve()
+        if not target.is_relative_to(root) or root == target:
+            raise HTTPException(status_code=400, detail="Path hasil analisis tidak valid.")
+
+    session.delete(analysis)
+    session.commit()
+
+    if analysis.result_path:
+        if target.exists():
+            try:
+                shutil.rmtree(target)
+            except OSError as error:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Record dihapus, tetapi folder hasil gagal dihapus: {error}",
+                ) from error
+
+
 @router.get("/{analysis_id}/status", response_model=AnalysisRead)
 def get_status(analysis_id: str, service: AnalysisService = Depends(get_service)) -> AnalysisRead:
     try:

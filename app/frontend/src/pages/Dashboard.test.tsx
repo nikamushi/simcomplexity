@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { DashboardPage } from "./DashboardPage";
@@ -36,6 +37,24 @@ describe("Dashboard and About", () => {
     expect(await screen.findByText("Statistik similarity")).toBeInTheDocument();
     expect(screen.getAllByText("A1_Q1").length).toBeGreaterThan(0);
     expect(screen.getByText("Riwayat terbaru")).toBeInTheDocument();
+  });
+
+  it("confirms deleting an analysis history record", async () => {
+    const user = userEvent.setup();
+    const history = { id:"a1", dataset_id:"d1", dataset_name_snapshot:"UTS", status:"completed", progress:100, current_stage:"Selesai", file_count_snapshot:43, student_count_snapshot:63, result_path:"analyses/a1", created_at:"2026-01-01T00:00:00Z", started_at:null, completed_at:"2026-01-01T00:01:00Z" };
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response([{ id:"d1", name:"UTS", description:null, file_count:43, student_count:63, created_at:"2026-01-01T00:00:00Z", updated_at:"2026-01-01T00:00:00Z" }]))
+      .mockResolvedValueOnce(response([history]))
+      .mockResolvedValueOnce(response({ summary:[], metadata:{groups:{}} }))
+      .mockResolvedValueOnce(response(null, true)));
+
+    render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+
+    await user.click(await screen.findByRole("button", { name:"Hapus" }));
+    const dialog = screen.getByRole("dialog", { name:/konfirmasi hapus riwayat/i });
+    await user.click(within(dialog).getByRole("button", { name:"Hapus riwayat" }));
+
+    expect(await screen.findByText(/riwayat dan folder hasil berhasil dihapus/i)).toBeInTheDocument();
   });
 
   it("shows research context and limitations", () => {

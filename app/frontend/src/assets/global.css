@@ -334,6 +334,12 @@ a {
   font-size: 14px;
 }
 
+/* History danger action */
+.text-button-danger {
+  margin-left: var(--space-2);
+  color: var(--color-error);
+}
+
 /* Comparison tabs and answers */
 .tab-row {
   display: flex;

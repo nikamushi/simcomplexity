@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { fetchDashboardDatasets, fetchDashboardHistory, fetchDashboardSummary } from "../services/dashboard";
 import { chartUrl } from "../services/exports";
+import { deleteHistory } from "../services/history";
 import type { Analysis } from "../types/analysis";
 import type { Dataset } from "../types/dataset";
 
@@ -13,6 +14,8 @@ export function DashboardPage() {
   const [summary, setSummary] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pendingHistory, setPendingHistory] = useState<Analysis | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([fetchDashboardDatasets(), fetchDashboardHistory()])
@@ -34,6 +37,19 @@ export function DashboardPage() {
 
   const totalStudents = datasets.reduce((sum, dataset) => sum + dataset.student_count, 0);
   const totalFiles = datasets.reduce((sum, dataset) => sum + dataset.file_count, 0);
+
+  async function confirmDeleteHistory() {
+    if (!pendingHistory) return;
+    try {
+      await deleteHistory(pendingHistory.id);
+      setHistory((items) => items.filter((item) => item.id !== pendingHistory.id));
+      setPendingHistory(null);
+      setActionMessage("Riwayat dan folder hasil berhasil dihapus.");
+    } catch (caught) {
+      setActionMessage(caught instanceof Error ? caught.message : "Penghapusan riwayat gagal.");
+      setPendingHistory(null);
+    }
+  }
 
   const highestPairs = useMemo(() => {
     if (!summary?.metadata?.groups) return [];
@@ -59,6 +75,8 @@ export function DashboardPage() {
           <Link className="button button--primary" to="/analisis-similarity">Ke Analisis Similarity</Link>
         </div>
       )}
+
+      {actionMessage && <p className={actionMessage.includes("gagal") ? "form-error" : "success-text"} role="status">{actionMessage}</p>}
 
       {!loading && datasets.length > 0 && (
         <>
@@ -131,7 +149,7 @@ export function DashboardPage() {
                   <thead><tr><th>Dataset</th><th>Waktu</th><th>Mahasiswa</th><th>Status</th><th>Aksi</th></tr></thead>
                   <tbody>
                     {history.slice(0, 5).map((item) => (
-                      <tr key={item.id}><td>{item.dataset_name_snapshot}</td><td>{new Date(item.created_at).toLocaleString("id-ID")}</td><td>{item.student_count_snapshot}</td><td>{item.status}</td><td>{item.result_path ? <Link to="/analisis-similarity">Buka</Link> : "—"}</td></tr>
+                      <tr key={item.id}><td>{item.dataset_name_snapshot}</td><td>{new Date(item.created_at).toLocaleString("id-ID")}</td><td>{item.student_count_snapshot}</td><td>{item.status}</td><td>{item.result_path ? <Link to="/analisis-similarity">Buka</Link> : "—"} <button type="button" className="text-button text-button-danger" onClick={() => { setActionMessage(null); setPendingHistory(item); }}>Hapus</button></td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -139,6 +157,18 @@ export function DashboardPage() {
             )}
           </section>
         </>
+      )}
+      {pendingHistory && (
+        <div className="dialog-backdrop">
+          <div role="dialog" aria-modal="true" aria-label="Konfirmasi hapus riwayat" className="dialog">
+            <h2>Hapus riwayat “{pendingHistory.dataset_name_snapshot}”?</h2>
+            <p>Record riwayat dan folder hasil analisis akan dihapus. Dataset sumber tidak ikut dihapus.</p>
+            <div className="dialog__actions">
+              <button type="button" className="button" onClick={() => setPendingHistory(null)}>Batal</button>
+              <button type="button" className="button button--danger" onClick={() => void confirmDeleteHistory()}>Hapus riwayat</button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );
