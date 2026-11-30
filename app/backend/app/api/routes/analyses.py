@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import FileResponse
+from sqlmodel import Session
+
+from app.core.config import settings
+from app.core.database import get_session
+from app.core.exceptions import DatasetNotFoundError
+from app.schemas.analysis import AnalysisRead, GroupSummary, PairRead
+from app.services.analysis_service import AnalysisNotFoundError, AnalysisService
+from app.services.dataset_service import DatasetService
+
+router = APIRouter(prefix="/analyses", tags=["analyses"])
+
+
+def get_service(session: Session = Depends(get_session)) -> AnalysisService:
+    return AnalysisService(session, settings.storage_dir)
+
+
+@router.post("", response_model=AnalysisRead, status_code=status.HTTP_201_CREATED)
+def create_analysis(
+    dataset_id: str,
+    session: Session = Depends(get_session),
+) -> AnalysisRead:
+    try:
+        dataset = DatasetService(session).get(dataset_id)
+        return AnalysisService(session, settings.storage_dir).create(dataset)
+    except DatasetNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@router.get("/{analysis_id}", response_model=AnalysisRead)
+def get_analysis(analysis_id: str, service: AnalysisService = Depends(get_service)) -> AnalysisRead:
+    try:
+        return service.get(analysis_id)
+    except AnalysisNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@router.get("/{analysis_id}/summary")
+def get_summary(analysis_id: str, service: AnalysisService = Depends(get_service)) -> dict:
+    analysis = _get_or_404(service, analysis_id)
+    root = _result_root(service, analysis)
+    metadata = json.loads((root / "metadata.json").read_text(encoding="utf-8"))
+    rows = []
+    with (root / "summary.csv").open("r", newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    analysis_read = AnalysisRead(
+        id=analysis.id,
+        dataset_id=analysis.dataset_id,
+        dataset_name_snapshot=analysis.dataset_name_snapshot,
+        status=analysis.status,
+        progress=analysis.progress,
+        current_stage=analysis.current_stage,
+        file_count_snapshot=analysis.file_count_snapshot,
+        student_count_snapshot=analysis.student_count_snapshot,
+        result_path=analysis.result_path,
+        created_at=analysis.created_at,
+        started_at=analysis.started_at,
+        completed_at=analysis.completed_at,
+    )
+    return {"analysis": analysis_read.model_dump(), "metadata": metadata, "summary": rows}
+
+
+@router.get("/{analysis_id}/groups/{group_id}/pairs", response_model=list[PairRead])
+def get_pairs(
+    analysis_id: str,
+    group_id: str,
+    service: AnalysisService = Depends(get_service),
+) -> list[PairRead]:
+    if group_id not in {
+        "A1_Q1", "A1_Q2", "A1_Q3", "A2_Q1", "A2_Q2", "A2_Q3"
+    }:
+        raise HTTPException(status_code=404, detail="Kelompok tidak valid.")
+    analysis = _get_or_404(service, analysis_id)
+    path = _result_root(service, analysis) / "pair_results" / f"{group_id}.csv"
+    with path.open("r", newline="", encoding="utf-8") as handle:
+        return [
+            PairRead(
+                pair_id=row["pair_id"],
+                nim_left=row["nim_left"],
+                nim_right=row["nim_right"],
+                similarity=float(row["similarity"]),
+                rank=int(row["rank"]),
+            )
+            for row in csv.DictReader(handle)
+        ]
+
+
+@router.get("/{analysis_id}/groups/{group_id}/pairs/{pair_id}")
+def get_pair_detail(
+    analysis_id: str,
+    group_id: str,
+    pair_id: str,
+    service: AnalysisService = Depends(get_service),
+) -> dict:
+    pairs = get_pairs(analysis_id, group_id, service)
+    for pair in pairs:
+        if pair.pair_id == pair_id:
+            return pair.model_dump()
+    raise HTTPException(status_code=404, detail="Pasangan tidak ditemukan.")
+
+
+@router.get("/{analysis_id}/groups/{group_id}/answers")
+def get_answers(
+    analysis_id: str,
+    group_id: str,
+    service: AnalysisService = Depends(get_service),
+) -> list[dict]:
+    if group_id not in {"A1_Q1", "A1_Q2", "A1_Q3", "A2_Q1", "A2_Q2", "A2_Q3"}:
+        raise HTTPException(status_code=404, detail="Kelompok tidak valid.")
+    analysis = _get_or_404(service, analysis_id)
+    path = _result_root(service, analysis) / "answers" / f"{group_id}.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _get_or_404(service: AnalysisService, analysis_id: str):
+    try:
+        return service.get(analysis_id)
+    except AnalysisNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+def _result_root(service: AnalysisService, analysis) -> Path:
+    if not analysis.result_path:
+        raise HTTPException(status_code=409, detail="Artefak analisis belum tersedia.")
+    root = service.storage_dir / analysis.result_path
+    if not root.exists():
+        raise HTTPException(status_code=404, detail="Artefak analisis tidak ditemukan.")
+    return root
