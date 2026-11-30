@@ -21,13 +21,19 @@ def test_alembic_upgrade_head_creates_current_schema(tmp_path):
 
     engine = create_engine(database_url)
     tables = set(inspect(engine).get_table_names())
-    assert {"alembic_version", "datasets", "analyses"} <= tables
+    assert {
+        "alembic_version",
+        "datasets",
+        "analyses",
+        "students",
+        "dataset_students",
+    } <= tables
 
     with engine.connect() as connection:
         version = connection.exec_driver_sql(
             "SELECT version_num FROM alembic_version"
         ).scalar()
-    assert version == "0002_datasets_analyses"
+    assert version == "0003_students"
 
 
 def test_alembic_downgrade_returns_to_baseline(tmp_path):

@@ -49,5 +49,7 @@ def clean_database(migrated_database):
     yield
 
     with engine.begin() as connection:
+        connection.execute(text("DELETE FROM dataset_students"))
+        connection.execute(text("DELETE FROM students"))
         connection.execute(text("DELETE FROM analyses"))
         connection.execute(text("DELETE FROM datasets"))

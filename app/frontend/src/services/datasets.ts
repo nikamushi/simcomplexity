@@ -1,4 +1,5 @@
 import type { Dataset, DatasetInput } from "../types/dataset";
+import type { UploadSummary } from "../types/upload";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
@@ -46,4 +47,23 @@ export async function deleteDataset(datasetId: string): Promise<void> {
   if (!response.ok) {
     throw new Error(await readError(response));
   }
+}
+
+export async function uploadNotebooks(
+  datasetId: string,
+  files: File[],
+): Promise<UploadSummary> {
+  const body = new FormData();
+  files.forEach((file) => body.append("files", file, file.name));
+
+  const response = await fetch(`${API_BASE_URL}/datasets/${datasetId}/upload`, {
+    method: "POST",
+    body,
+  });
+
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+
+  return (await response.json()) as UploadSummary;
 }

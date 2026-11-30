@@ -50,6 +50,7 @@ class Settings:
     database_url: str
     storage_dir: Path
     app_version: str
+    max_upload_size_mb: int
 
 
 def load_settings() -> Settings:
@@ -63,6 +64,7 @@ def load_settings() -> Settings:
             os.getenv("SIMCOMPLEXITY_STORAGE_DIR", DEFAULT_STORAGE_DIR)
         ),
         app_version=APP_VERSION,
+        max_upload_size_mb=int(os.getenv("SIMCOMPLEXITY_MAX_UPLOAD_MB", "50")),
     )
 
 

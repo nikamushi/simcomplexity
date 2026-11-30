@@ -3,7 +3,9 @@ import type { FormEvent } from "react";
 
 import { PageHeader } from "../components/PageHeader";
 import { useDatasets } from "../hooks/useDatasets";
+import { uploadNotebooks } from "../services/datasets";
 import type { Dataset } from "../types/dataset";
+import type { UploadSummary } from "../types/upload";
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("id-ID", {
@@ -28,6 +30,9 @@ export function StudentsPage() {
   const [pendingDelete, setPendingDelete] = useState<Dataset | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [uploadSummary, setUploadSummary] = useState<UploadSummary | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
   const selected = useMemo(() => {
     if (state.items.length === 0) {
@@ -61,6 +66,27 @@ export function StudentsPage() {
       setFormError(
         error instanceof Error ? error.message : "Gagal membuat dataset.",
       );
+    }
+  }
+
+  async function handleUpload() {
+    if (!selected || uploadFiles.length === 0) {
+      return;
+    }
+
+    setActionError(null);
+    setIsUploading(true);
+    try {
+      const summary = await uploadNotebooks(selected.id, uploadFiles);
+      setUploadSummary(summary);
+      setUploadFiles([]);
+      await reload();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Gagal mengunggah notebook.",
+      );
+    } finally {
+      setIsUploading(false);
     }
   }
 
@@ -194,6 +220,67 @@ export function StudentsPage() {
 
       {selected && (
         <>
+          <section className="panel upload-panel" aria-labelledby="upload-heading">
+            <h2 id="upload-heading" className="panel__title">Unggah notebook</h2>
+            <p className="muted">
+              Pilih satu atau beberapa file .ipynb untuk {selected.name}. File rusak dilewati tanpa menghentikan batch.
+            </p>
+            <label className="field">
+              <span className="field__label">File notebook</span>
+              <input
+                className="field__control"
+                type="file"
+                accept=".ipynb,.IPYNB"
+                multiple
+                onChange={(event) => {
+                  setUploadSummary(null);
+                  setUploadFiles(Array.from(event.target.files ?? []));
+                }}
+              />
+            </label>
+            <div className="panel__actions">
+              <button
+                type="button"
+                className="button button--primary"
+                disabled={uploadFiles.length === 0 || isUploading}
+                onClick={() => void handleUpload()}
+              >
+                {isUploading ? "Memvalidasi..." : "Unggah dan validasi"}
+              </button>
+            </div>
+          </section>
+
+          {uploadSummary && (
+            <section className="panel" aria-labelledby="upload-summary-heading">
+              <h2 id="upload-summary-heading" className="panel__title">Ringkasan validasi</h2>
+              <div className="summary-grid">
+                <SummaryCard label="File diterima" value={String(uploadSummary.files_received)} />
+                <SummaryCard label="Mahasiswa valid" value={String(uploadSummary.files_accepted)} />
+                <SummaryCard label="Duplikat" value={String(uploadSummary.duplicates)} />
+                <SummaryCard label="File bermasalah" value={String(uploadSummary.invalid_files)} />
+              </div>
+              <div className="validation-grid">
+                <p><strong>A1:</strong> {uploadSummary.type_distribution.A1 ?? 0}</p>
+                <p><strong>A2:</strong> {uploadSummary.type_distribution.A2 ?? 0}</p>
+                <p><strong>Q1 lengkap:</strong> {uploadSummary.completeness.Q1 ?? 0}</p>
+                <p><strong>Q2 lengkap:</strong> {uploadSummary.completeness.Q2 ?? 0}</p>
+                <p><strong>Q3 lengkap:</strong> {uploadSummary.completeness.Q3 ?? 0}</p>
+              </div>
+              {uploadSummary.issues.length > 0 && (
+                <div>
+                  <h3 className="issue-heading">Daftar masalah</h3>
+                  <ul className="issue-list">
+                    {uploadSummary.issues.map((issue, index) => (
+                      <li key={`${issue.filename}-${index}`}>
+                        <strong>{issue.filename}</strong>: {issue.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+
           <section aria-labelledby="dataset-summary-heading">
             <h2 id="dataset-summary-heading" className="section-title">
               Ringkasan {selected.name}
