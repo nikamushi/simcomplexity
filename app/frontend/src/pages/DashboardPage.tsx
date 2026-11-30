@@ -5,6 +5,7 @@ import { PageHeader } from "../components/PageHeader";
 import { fetchDashboardDatasets, fetchDashboardHistory, fetchDashboardSummary } from "../services/dashboard";
 import { chartUrl } from "../services/exports";
 import { deleteHistory } from "../services/history";
+import { createBackup, fetchBackups, backupDownloadUrl, restoreBackup, type Backup } from "../services/backups";
 import type { Analysis } from "../types/analysis";
 import type { Dataset } from "../types/dataset";
 
@@ -16,6 +17,9 @@ export function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [pendingHistory, setPendingHistory] = useState<Analysis | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [backups, setBackups] = useState<Backup[]>([]);
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restoreConfirm, setRestoreConfirm] = useState(false);
 
   useEffect(() => {
     Promise.all([fetchDashboardDatasets(), fetchDashboardHistory()])
@@ -29,6 +33,35 @@ export function DashboardPage() {
       .catch((caught) => setError(caught instanceof Error ? caught.message : "Gagal memuat dashboard."))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    fetchBackups()
+      .then((items) => setBackups(Array.isArray(items) ? items : []))
+      .catch(() => setBackups([]));
+  }, []);
+
+  async function handleCreateBackup() {
+    try {
+      const created = await createBackup();
+      setBackups((items) => [created, ...items]);
+      setActionMessage("Backup berhasil dibuat.");
+    } catch (caught) {
+      setActionMessage(caught instanceof Error ? caught.message : "Backup gagal dibuat.");
+    }
+  }
+
+  async function handleRestore() {
+    if (!restoreFile) return;
+    try {
+      const result = await restoreBackup(restoreFile);
+      setRestoreConfirm(false);
+      setRestoreFile(null);
+      setActionMessage(result.restored ? "Backup berhasil dipulihkan. Muat ulang aplikasi." : "Restore gagal.");
+    } catch (caught) {
+      setRestoreConfirm(false);
+      setActionMessage(caught instanceof Error ? caught.message : "Restore gagal.");
+    }
+  }
 
   const latestCompleted = useMemo(
     () => history.find((item) => item.status === "completed"),
@@ -141,6 +174,23 @@ export function DashboardPage() {
             <div className="placeholder-card"><p>Belum ada hasil analisis.</p><p className="muted">Jalankan analisis untuk mengisi dashboard.</p></div>
           )}
 
+          <section aria-labelledby="backup-heading">
+            <h2 id="backup-heading" className="section-title">Backup dan restore</h2>
+            <div className="panel__actions">
+              <button type="button" className="button button--primary" onClick={() => void handleCreateBackup()}>Buat backup</button>
+              <label className="button">
+                Pilih arsip restore
+                <input type="file" accept=".zip,application/zip" style={{ display: "none" }} onChange={(event) => setRestoreFile(Array.from(event.target.files ?? [])[0] ?? null)} />
+              </label>
+              {restoreFile && <button type="button" className="button button--danger" onClick={() => setRestoreConfirm(true)}>Restore {restoreFile.name}</button>}
+            </div>
+            {backups.length === 0 ? <p className="muted">Belum ada backup.</p> : (
+              <div className="table-wrap"><table className="student-table"><thead><tr><th>File</th><th>Dibuat</th><th>Ukuran</th><th>Aksi</th></tr></thead><tbody>{backups.map((backup) => (
+                <tr key={backup.id}><td>{backup.filename}</td><td>{new Date(backup.created_at).toLocaleString("id-ID")}</td><td>{Math.round(backup.size_bytes / 1024)} KB</td><td><a className="text-button" href={backupDownloadUrl(backup.id)} download>Unduh</a></td></tr>
+              ))}</tbody></table></div>
+            )}
+          </section>
+
           <section aria-labelledby="history-heading">
             <h2 id="history-heading" className="section-title">Riwayat terbaru</h2>
             {history.length === 0 ? <p className="muted">Belum ada riwayat analisis.</p> : (
@@ -158,6 +208,19 @@ export function DashboardPage() {
           </section>
         </>
       )}
+      {restoreConfirm && restoreFile && (
+        <div className="dialog-backdrop">
+          <div role="dialog" aria-modal="true" aria-label="Konfirmasi restore" className="dialog">
+            <h2>Pulihkan “{restoreFile.name}”?</h2>
+            <p>Database dan hasil storage akan diganti. Restore ditolak jika ada analisis aktif.</p>
+            <div className="dialog__actions">
+              <button type="button" className="button" onClick={() => setRestoreConfirm(false)}>Batal</button>
+              <button type="button" className="button button--danger" onClick={() => void handleRestore()}>Pulihkan backup</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {pendingHistory && (
         <div className="dialog-backdrop">
           <div role="dialog" aria-modal="true" aria-label="Konfirmasi hapus riwayat" className="dialog">
