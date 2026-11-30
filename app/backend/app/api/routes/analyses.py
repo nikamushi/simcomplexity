@@ -71,6 +71,70 @@ def get_analysis(analysis_id: str, service: AnalysisService = Depends(get_servic
         raise HTTPException(status_code=404, detail=str(error)) from error
 
 
+@router.get("/{analysis_id}/charts")
+def list_charts(analysis_id: str, service: AnalysisService = Depends(get_service)) -> dict:
+    analysis = _get_or_404(service, analysis_id)
+    root = _result_root(service, analysis)
+    charts = sorted(path.name for path in (root / "charts").glob("*.png"))
+    return {"charts": charts}
+
+
+@router.get("/{analysis_id}/charts/{chart_name}")
+def get_chart(
+    analysis_id: str,
+    chart_name: str,
+    service: AnalysisService = Depends(get_service),
+) -> FileResponse:
+    if chart_name not in {"similarity_distribution.png", "average_similarity.png"}:
+        raise HTTPException(status_code=404, detail="Grafik tidak ditemukan.")
+    analysis = _get_or_404(service, analysis_id)
+    root = _result_root(service, analysis)
+    path = root / "charts" / chart_name
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Grafik belum tersedia.")
+    return FileResponse(path, media_type="image/png", filename=chart_name)
+
+
+@router.get("/{analysis_id}/exports/{export_name}")
+def export_result(
+    analysis_id: str,
+    export_name: str,
+    service: AnalysisService = Depends(get_service),
+):
+    analysis = _get_or_404(service, analysis_id)
+    root = _result_root(service, analysis)
+
+    if export_name == "summary.csv":
+        path = root / "summary.csv"
+    elif export_name == "pairs.csv":
+        path = root / "all_pairs.csv"
+        if not path.exists():
+            with path.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=["group", "pair_id", "nim_left", "nim_right", "similarity", "rank"])
+                writer.writeheader()
+                for group_dir in (root / "pair_results").glob("*.csv"):
+                    group = group_dir.stem
+                    with group_dir.open("r", newline="", encoding="utf-8") as source:
+                        for row in csv.DictReader(source):
+                            writer.writerow({"group": group, **row})
+    elif export_name == "answers.csv":
+        path = root / "all_answers.csv"
+        if not path.exists():
+            with path.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=["group", "nim", "tipe", "pertanyaan", "jawaban_asli"])
+                writer.writeheader()
+                for answer_dir in (root / "answers").glob("*.json"):
+                    group = answer_dir.stem
+                    for row in json.loads(answer_dir.read_text(encoding="utf-8")):
+                        writer.writerow({"group": group, **row})
+    else:
+        raise HTTPException(status_code=404, detail="Ekspor tidak ditemukan.")
+
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Artefak ekspor tidak ditemukan.")
+    return FileResponse(path, media_type="text/csv", filename=export_name)
+
+
 @router.get("/{analysis_id}/summary")
 def get_summary(analysis_id: str, service: AnalysisService = Depends(get_service)) -> dict:
     analysis = _get_or_404(service, analysis_id)

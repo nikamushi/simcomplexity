@@ -204,6 +204,10 @@ class AnalysisService:
             writer.writeheader()
             writer.writerows(summary_rows)
 
+        charts_dir = root / "charts"
+        charts_dir.mkdir(parents=True, exist_ok=True)
+        self._write_charts(root, charts_dir, groups_output)
+
         metadata = {
             "analysis_id": analysis.id,
             "dataset_id": dataset.id,
@@ -237,6 +241,40 @@ class AnalysisService:
         if analysis is None:
             raise AnalysisNotFoundError("Analisis tidak ditemukan.")
         return analysis
+
+    @staticmethod
+    def _write_charts(root: Path, charts_dir: Path, groups: dict) -> None:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        all_scores = []
+        averages = []
+        labels = []
+        for group, result in groups.items():
+            scores = [pair["similarity"] for pair in result["pairs"]]
+            all_scores.extend(scores)
+            averages.append(result["statistics"]["average"] or 0.0)
+            labels.append(group)
+
+        fig, ax = plt.subplots(figsize=(8, 5))
+        ax.hist(all_scores, bins=20, color="#0001fb", edgecolor="#111111")
+        ax.set_title("Distribusi Cosine Similarity")
+        ax.set_xlabel("Nilai similarity")
+        ax.set_ylabel("Jumlah pasangan")
+        fig.tight_layout()
+        fig.savefig(charts_dir / "similarity_distribution.png", dpi=150)
+        plt.close(fig)
+
+        fig, ax = plt.subplots(figsize=(9, 5))
+        ax.bar(labels, averages, color="#01ff06", edgecolor="#111111")
+        ax.set_title("Rata-rata Similarity per Kelompok")
+        ax.set_xlabel("Kelompok")
+        ax.set_ylabel("Rata-rata")
+        ax.tick_params(axis="x", rotation=45)
+        fig.tight_layout()
+        fig.savefig(charts_dir / "average_similarity.png", dpi=150)
+        plt.close(fig)
 
     @staticmethod
     def _answer(row: DatasetStudent, question: str) -> str:

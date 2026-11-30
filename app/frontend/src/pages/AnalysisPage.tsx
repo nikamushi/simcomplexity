@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "../components/PageHeader";
 import { fetchDatasets } from "../services/datasets";
 import { createAnalysis, fetchAnalysisStatus, validateDataset } from "../services/analyses";
+import { chartUrl, exportUrl, fetchCharts } from "../services/exports";
 import type { Analysis, AnalysisValidation } from "../types/analysis";
 import type { Dataset } from "../types/dataset";
 
@@ -13,6 +14,7 @@ export function AnalysisPage() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [charts, setCharts] = useState<string[]>([]);
 
   useEffect(() => {
     fetchDatasets().then((items) => {
@@ -74,6 +76,11 @@ export function AnalysisPage() {
     }
   }
 
+  useEffect(() => {
+    if (analysis?.status !== "completed") return;
+    fetchCharts(analysis.id).then((value) => setCharts(value.charts)).catch(() => setCharts([]));
+  }, [analysis?.id, analysis?.status]);
+
   const terminal = analysis?.status === "completed" || analysis?.status === "failed";
 
   return (
@@ -128,6 +135,31 @@ export function AnalysisPage() {
           {analysis.status === "completed" && <p className="success-text">Analisis selesai.</p>}
           {analysis.status === "failed" && <p className="form-error" role="alert">Analisis gagal. Jalankan ulang dari tombol di atas.</p>}
           {terminal && analysis.completed_at && <p className="muted">Selesai pada {new Date(analysis.completed_at).toLocaleString("id-ID")}.</p>}
+
+          {analysis.status === "completed" && (
+            <div className="result-actions">
+              <h3>Ekspor hasil</h3>
+              <div className="panel__actions">
+                <a className="button" href={exportUrl(analysis.id, "summary.csv")} download>CSV ringkasan</a>
+                <a className="button" href={exportUrl(analysis.id, "pairs.csv")} download>CSV seluruh pasangan</a>
+                <a className="button" href={exportUrl(analysis.id, "answers.csv")} download>CSV jawaban asli</a>
+              </div>
+
+              {charts.length > 0 && (
+                <div className="chart-grid">
+                  {charts.map((name) => (
+                    <figure className="chart-card" key={name}>
+                      <img src={chartUrl(analysis.id, name)} alt={name.replace(/_/g, " ")} />
+                      <figcaption>
+                        <span>{name.replace(/_/g, " ").replace(".png", "")}</span>
+                        <a className="text-button" href={chartUrl(analysis.id, name)} download>Unduh PNG</a>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
     </section>
