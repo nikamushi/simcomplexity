@@ -106,6 +106,11 @@ def test_answers_and_pair_detail_endpoints(client):
     )
     assert detail.status_code == 200
     assert detail.json()["pair_id"] == pairs[0]["pair_id"]
+    assert detail.json()["group_id"] == "A1_Q1"
+    assert detail.json()["tipe"] == "A1"
+    assert detail.json()["question"] == "Q1"
+    assert "answer_left" in detail.json()
+    assert "answer_right" in detail.json()
 
 
 def test_unknown_analysis_and_group(client):

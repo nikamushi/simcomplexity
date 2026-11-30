@@ -219,7 +219,19 @@ def get_pair_detail(
     pairs = get_pairs(analysis_id, group_id, service)
     for pair in pairs:
         if pair.pair_id == pair_id:
-            return pair.model_dump()
+            analysis = _get_or_404(service, analysis_id)
+            root = _result_root(service, analysis)
+            answer_path = root / "answers" / f"{group_id}.json"
+            answers = json.loads(answer_path.read_text(encoding="utf-8"))
+            answer_by_nim = {row["nim"]: row["jawaban_asli"] for row in answers}
+            return {
+                **pair.model_dump(),
+                "group_id": group_id,
+                "tipe": group_id[:2],
+                "question": group_id[-2:],
+                "answer_left": answer_by_nim.get(pair.nim_left, ""),
+                "answer_right": answer_by_nim.get(pair.nim_right, ""),
+            }
     raise HTTPException(status_code=404, detail="Pasangan tidak ditemukan.")
 
 
