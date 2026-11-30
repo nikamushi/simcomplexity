@@ -99,6 +99,16 @@ describe("application shell", () => {
     expect(status).toHaveTextContent(/database: ok/i);
   });
 
+  it("offers a mobile menu toggle and skip link", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    expect(screen.getByRole("link", { name: /lewati ke konten/i })).toBeInTheDocument();
+    const menu = screen.getByRole("button", { name: "Menu" });
+    await user.click(menu);
+    expect(screen.getByRole("button", { name: "Tutup menu" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("shows a clear message when the backend is unreachable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
 

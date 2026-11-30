@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 
 import { HealthStatus } from "../components/HealthStatus";
@@ -11,9 +12,21 @@ const navigation = [
 ];
 
 export function AppLayout() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <div className="app-shell">
-      <aside className="app-sidebar">
+      <a className="skip-link" href="#main-content">Lewati ke konten</a>
+      <button
+        type="button"
+        className="mobile-menu-button"
+        aria-expanded={menuOpen}
+        aria-controls="app-sidebar"
+        onClick={() => setMenuOpen((open) => !open)}
+      >
+        {menuOpen ? "Tutup menu" : "Menu"}
+      </button>
+      <aside id="app-sidebar" className={`app-sidebar ${menuOpen ? "app-sidebar--open" : ""}`}>
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
             SC
@@ -42,7 +55,7 @@ export function AppLayout() {
         <HealthStatus />
       </aside>
 
-      <main className="app-main">
+      <main id="main-content" className="app-main" tabIndex={-1}>
         <Outlet />
       </main>
     </div>
