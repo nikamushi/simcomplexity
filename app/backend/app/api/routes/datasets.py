@@ -11,8 +11,10 @@ from app.core.database import get_session
 from app.core.exceptions import DatasetNotFoundError
 from app.schemas.dataset import DatasetCreate, DatasetRead
 from app.schemas.upload import UploadSummary
+from app.schemas.student import StudentDetail, StudentPage, StudentRead, membership_to_detail
 from app.services.dataset_service import DatasetService
 from app.services.upload_service import UploadService
+from app.services.student_service import StudentNotFoundError, StudentService
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
 
@@ -49,6 +51,66 @@ def delete_dataset(dataset_id: str, service: ServiceDep) -> None:
     try:
         service.delete(dataset_id)
     except DatasetNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+@router.get("/{dataset_id}/students", response_model=StudentPage)
+def list_students(
+    dataset_id: str,
+    session: SessionDep,
+    search: str | None = None,
+    tipe: str | None = None,
+    completeness: str | None = None,
+    sort: str = "nim",
+    page: int = 1,
+    page_size: int = 20,
+) -> StudentPage:
+    if page < 1 or page_size < 1 or page_size > 100:
+        raise HTTPException(status_code=422, detail="Parameter pagination tidak valid.")
+
+    try:
+        DatasetService(session).get(dataset_id)
+    except DatasetNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+    items, total = StudentService(session).list(
+        dataset_id=dataset_id,
+        search=search,
+        tipe=tipe,
+        completeness=completeness,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+    )
+    return StudentPage(
+        items=[
+            StudentRead(
+                id=item.id,
+                nim=item.nim,
+                tipe=item.tipe,
+                q1_available=item.q1_available,
+                q2_available=item.q2_available,
+                q3_available=item.q3_available,
+                source_filename=item.source_filename,
+                created_at=item.created_at,
+            )
+            for item in items
+        ],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/{dataset_id}/students/{student_id}", response_model=StudentDetail)
+def get_student(dataset_id: str, student_id: str, session: SessionDep) -> StudentDetail:
+    try:
+        DatasetService(session).get(dataset_id)
+        membership = StudentService(session).get(dataset_id, student_id)
+        return membership_to_detail(membership)
+    except DatasetNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except StudentNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
 
 

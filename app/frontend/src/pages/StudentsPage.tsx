@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
 import { PageHeader } from "../components/PageHeader";
 import { useDatasets } from "../hooks/useDatasets";
 import { uploadNotebooks } from "../services/datasets";
+import { fetchStudentDetail, fetchStudents } from "../services/students";
 import type { Dataset } from "../types/dataset";
 import type { UploadSummary } from "../types/upload";
+import type { Student, StudentDetail, StudentFilters, StudentPage } from "../types/student";
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("id-ID", {
@@ -33,6 +35,15 @@ export function StudentsPage() {
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadSummary, setUploadSummary] = useState<UploadSummary | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [studentFilters, setStudentFilters] = useState<StudentFilters>({
+    page: 1,
+    page_size: 20,
+    sort: "nim",
+  });
+  const [studentPage, setStudentPage] = useState<StudentPage | null>(null);
+  const [studentState, setStudentState] = useState<"loading" | "ready" | "error">("loading");
+  const [studentError, setStudentError] = useState<string | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<StudentDetail | null>(null);
 
   const selected = useMemo(() => {
     if (state.items.length === 0) {
@@ -42,6 +53,36 @@ export function StudentsPage() {
       state.items.find((item) => item.id === selectedId) ?? state.items[0]
     );
   }, [state.items, selectedId]);
+
+  useEffect(() => {
+    if (selected) {
+      void reloadStudents({ page: 1, page_size: 20, sort: "nim" });
+      setStudentFilters({ page: 1, page_size: 20, sort: "nim" });
+    }
+  }, [selected?.id]);
+
+  async function reloadStudents(filters = studentFilters) {
+    if (!selected) return;
+    setStudentState("loading");
+    setStudentError(null);
+    try {
+      const page = await fetchStudents(selected.id, filters);
+      setStudentPage(page);
+      setStudentState("ready");
+    } catch (error) {
+      setStudentError(error instanceof Error ? error.message : "Gagal memuat mahasiswa.");
+      setStudentState("error");
+    }
+  }
+
+  async function openStudent(student: Student) {
+    if (!selected) return;
+    try {
+      setSelectedStudent(await fetchStudentDetail(selected.id, student.id));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Gagal memuat detail mahasiswa.");
+    }
+  }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -308,14 +349,162 @@ export function StudentsPage() {
             <h2 id="student-table-heading" className="section-title">
               Daftar mahasiswa
             </h2>
-            <div className="placeholder-card">
-              <p>Belum ada mahasiswa pada dataset ini.</p>
-              <p className="muted">
-                Unggah notebook untuk mengisi NIM, tipe tugas, dan jawaban
-                Q1-Q3.
-              </p>
+
+            <div className="student-filter-grid">
+              <label className="field">
+                <span className="field__label">Cari NIM</span>
+                <input
+                  className="field__control"
+                  value={studentFilters.search ?? ""}
+                  onChange={(event) => {
+                    const next = { ...studentFilters, search: event.target.value, page: 1 };
+                    setStudentFilters(next);
+                    void reloadStudents(next);
+                  }}
+                  placeholder="Contoh: 2511102441008"
+                />
+              </label>
+              <label className="field">
+                <span className="field__label">Tipe</span>
+                <select
+                  className="field__control"
+                  value={studentFilters.tipe ?? ""}
+                  onChange={(event) => {
+                    const next = { ...studentFilters, tipe: event.target.value as StudentFilters["tipe"], page: 1 };
+                    setStudentFilters(next);
+                    void reloadStudents(next);
+                  }}
+                >
+                  <option value="">Semua</option>
+                  <option value="A1">A1</option>
+                  <option value="A2">A2</option>
+                </select>
+              </label>
+              <label className="field">
+                <span className="field__label">Kelengkapan</span>
+                <select
+                  className="field__control"
+                  value={studentFilters.completeness ?? ""}
+                  onChange={(event) => {
+                    const next = { ...studentFilters, completeness: event.target.value as StudentFilters["completeness"], page: 1 };
+                    setStudentFilters(next);
+                    void reloadStudents(next);
+                  }}
+                >
+                  <option value="">Semua</option>
+                  <option value="complete">Lengkap Q1-Q3</option>
+                  <option value="incomplete">Ada yang kosong</option>
+                </select>
+              </label>
+              <label className="field">
+                <span className="field__label">Urutkan</span>
+                <select
+                  className="field__control"
+                  value={studentFilters.sort ?? "nim"}
+                  onChange={(event) => {
+                    const next = { ...studentFilters, sort: event.target.value as StudentFilters["sort"], page: 1 };
+                    setStudentFilters(next);
+                    void reloadStudents(next);
+                  }}
+                >
+                  <option value="nim">NIM</option>
+                  <option value="tipe">Tipe</option>
+                  <option value="created_at">Waktu impor</option>
+                </select>
+              </label>
             </div>
+
+            {studentState === "loading" && <p className="muted" role="status">Memuat mahasiswa...</p>}
+            {studentState === "error" && (
+              <div className="panel panel--error" role="alert">
+                <p>{studentError}</p>
+                <button type="button" className="button" onClick={() => void reloadStudents()}>
+                  Coba lagi
+                </button>
+              </div>
+            )}
+            {studentState === "ready" && studentPage?.items?.length === 0 && (
+              <div className="placeholder-card">
+                <p>Belum ada mahasiswa yang cocok.</p>
+                <p className="muted">Unggah notebook atau ubah pencarian dan filter.</p>
+              </div>
+            )}
+            {studentState === "ready" && studentPage && Array.isArray(studentPage.items) && studentPage.items.length > 0 && (
+              <>
+                <div className="table-wrap">
+                  <table className="student-table">
+                    <thead>
+                      <tr>
+                        <th>NIM</th>
+                        <th>Tipe</th>
+                        <th>Q1</th>
+                        <th>Q2</th>
+                        <th>Q3</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {studentPage.items.map((student) => (
+                        <tr key={student.id}>
+                          <td>{student.nim}</td>
+                          <td>{student.tipe}</td>
+                          <td>{student.q1_available ? "Tersedia" : "Kosong"}</td>
+                          <td>{student.q2_available ? "Tersedia" : "Kosong"}</td>
+                          <td>{student.q3_available ? "Tersedia" : "Kosong"}</td>
+                          <td>
+                            <button type="button" className="text-button" onClick={() => void openStudent(student)}>
+                              Detail
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="pagination">
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={studentPage.page <= 1}
+                    onClick={() => {
+                      const next = { ...studentFilters, page: studentPage.page - 1 };
+                      setStudentFilters(next);
+                      void reloadStudents(next);
+                    }}
+                  >
+                    Sebelumnya
+                  </button>
+                  <span>Halaman {studentPage.page} · {studentPage.total} mahasiswa</span>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={studentPage.page * studentPage.page_size >= studentPage.total}
+                    onClick={() => {
+                      const next = { ...studentFilters, page: studentPage.page + 1 };
+                      setStudentFilters(next);
+                      void reloadStudents(next);
+                    }}
+                  >
+                    Berikutnya
+                  </button>
+                </div>
+              </>
+            )}
           </section>
+
+          {selectedStudent && (
+            <aside className="student-detail" role="dialog" aria-label="Detail mahasiswa">
+              <button type="button" className="text-button detail-close" onClick={() => setSelectedStudent(null)}>
+                Tutup
+              </button>
+              <h2>Mahasiswa {selectedStudent.nim}</h2>
+              <p><strong>Tipe:</strong> {selectedStudent.tipe}</p>
+              <p><strong>File sumber:</strong> {selectedStudent.source_filename ?? "Tidak tersedia"}</p>
+              <div className="answer-detail"><h3>Q1</h3><p>{selectedStudent.q1_answer || "Jawaban kosong"}</p></div>
+              <div className="answer-detail"><h3>Q2</h3><p>{selectedStudent.q2_answer || "Jawaban kosong"}</p></div>
+              <div className="answer-detail"><h3>Q3</h3><p>{selectedStudent.q3_answer || "Jawaban kosong"}</p></div>
+            </aside>
+          )}
 
           <div className="danger-zone">
             <button

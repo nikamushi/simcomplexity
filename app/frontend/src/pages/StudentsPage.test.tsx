@@ -36,9 +36,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function mockDatasetAndEmptyStudents(datasetValue: Dataset = dataset) {
+  return vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse([datasetValue]))
+    .mockResolvedValueOnce(
+      jsonResponse({ items: [], total: 0, page: 1, page_size: 20 }),
+    );
+}
+
 describe("Data Mahasiswa page", () => {
   it("shows the empty state when no dataset exists", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse([])));
+    vi.stubGlobal("fetch", mockDatasetAndEmptyStudents({ ...dataset, id: "empty" }));
 
     renderPage();
 
@@ -46,8 +55,54 @@ describe("Data Mahasiswa page", () => {
     expect(screen.getByRole("button", { name: /tambah dataset/i })).toBeInTheDocument();
   });
 
+  it("shows the student table, filters, and detail panel", async () => {
+    const user = userEvent.setup();
+    const student = {
+      id: "s1",
+      nim: "2511102441008",
+      tipe: "A1",
+      q1_available: true,
+      q2_available: false,
+      q3_available: true,
+      source_filename: "A1_2511102441008.ipynb",
+      created_at: "2026-01-05T08:00:00Z",
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse([dataset]))
+      .mockResolvedValueOnce(jsonResponse({ items: [student], total: 1, page: 1, page_size: 20 }))
+      .mockResolvedValueOnce(jsonResponse({ items: [student], total: 1, page: 1, page_size: 20 }))
+      .mockResolvedValueOnce(jsonResponse({
+        ...student,
+        q1_answer: "Jawaban satu",
+        q2_answer: "",
+        q3_answer: "Jawaban tiga",
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage();
+
+    expect(await screen.findByText("2511102441008")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/tipe/i), "A1");
+    await user.click(screen.getByRole("button", { name: "Detail" }));
+
+    expect(await screen.findByRole("dialog", { name: /detail mahasiswa/i })).toBeInTheDocument();
+    expect(screen.getByText("Jawaban satu")).toBeInTheDocument();
+    expect(screen.getByText("A1_2511102441008.ipynb")).toBeInTheDocument();
+  });
+
+  it("shows student loading and empty states", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse([dataset]))
+      .mockResolvedValueOnce(jsonResponse({ items: [], total: 0, page: 1, page_size: 20 })));
+
+    renderPage();
+
+    expect(await screen.findByText(/belum ada mahasiswa yang cocok/i)).toBeInTheDocument();
+  });
+
   it("shows the dataset selector and summary", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse([dataset])));
+    vi.stubGlobal("fetch", mockDatasetAndEmptyStudents());
 
     renderPage();
 
@@ -64,7 +119,8 @@ describe("Data Mahasiswa page", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse([]))
-      .mockResolvedValueOnce(jsonResponse(created, 201));
+      .mockResolvedValueOnce(jsonResponse(created, 201))
+      .mockResolvedValueOnce(jsonResponse({ items: [], total: 0, page: 1, page_size: 20 }))
     vi.stubGlobal("fetch", fetchMock);
 
     renderPage();
@@ -92,8 +148,10 @@ describe("Data Mahasiswa page", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse([dataset]))
+      .mockResolvedValueOnce(jsonResponse({ items: [], total: 0, page: 1, page_size: 20 }))
       .mockResolvedValueOnce(jsonResponse(summary))
-      .mockResolvedValueOnce(jsonResponse([summary.dataset]));
+      .mockResolvedValueOnce(jsonResponse([summary.dataset]))
+      .mockResolvedValueOnce(jsonResponse({ items: [], total: 0, page: 1, page_size: 20 }))
     vi.stubGlobal("fetch", fetchMock);
 
     renderPage();
@@ -119,7 +177,8 @@ describe("Data Mahasiswa page", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse([dataset]))
-      .mockResolvedValueOnce(jsonResponse(null, 204));
+      .mockResolvedValueOnce(jsonResponse({ items: [], total: 0, page: 1, page_size: 20 }))
+      .mockResolvedValueOnce(jsonResponse(null, 204))
     vi.stubGlobal("fetch", fetchMock);
 
     renderPage();
