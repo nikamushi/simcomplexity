@@ -9,10 +9,15 @@ export function HealthStatus() {
       aria-label="Status backend"
       className={`health-status health-status--${health.phase}`}
     >
-      {health.phase === "loading" && "Memeriksa backend..."}
-      {health.phase === "ok" &&
-        `Backend ${health.data.status} · Database ${health.data.database} · v${health.data.version}`}
-      {health.phase === "error" && "Backend tidak tersambung"}
+      {health.phase === "loading" && <p>Memeriksa backend...</p>}
+      {health.phase === "ok" && (
+        <>
+          <p>Backend: {health.data.status}</p>
+          <p>Database: {health.data.database}</p>
+          <p className="health-status__version">Versi {health.data.version}</p>
+        </>
+      )}
+      {health.phase === "error" && <p>Backend tidak tersambung</p>}
     </div>
   );
 }

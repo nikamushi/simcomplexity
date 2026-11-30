@@ -84,8 +84,8 @@ describe("application shell", () => {
       name: /status backend/i,
     });
 
-    expect(status).toHaveTextContent(/backend ok/i);
-    expect(status).toHaveTextContent(/database ok/i);
+    expect(status).toHaveTextContent(/backend: ok/i);
+    expect(status).toHaveTextContent(/database: ok/i);
   });
 
   it("shows a clear message when the backend is unreachable", async () => {
