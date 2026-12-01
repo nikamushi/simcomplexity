@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ComparisonPage } from "./ComparisonPage";
@@ -35,9 +35,13 @@ describe("ComparisonPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Detail" }));
 
-    expect(await screen.findByText("Jawaban pertama")).toBeInTheDocument();
-    expect(screen.getByText("Jawaban kedua")).toBeInTheDocument();
-    expect(screen.getByText(/A1_Q1/i)).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Detail pasangan" });
+    expect(within(dialog).getByText("Jawaban pertama")).toBeInTheDocument();
+    expect(within(dialog).getByText("Jawaban kedua")).toBeInTheDocument();
+    expect(within(dialog).getByText(/A1_Q1/)).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows empty state when no analysis completed", async () => {

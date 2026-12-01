@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import type { DragEvent, FormEvent } from "react";
 
 import { PageHeader } from "../components/PageHeader";
 import { useDatasets } from "../hooks/useDatasets";
@@ -35,6 +35,7 @@ export function StudentsPage() {
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadSummary, setUploadSummary] = useState<UploadSummary | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [studentFilters, setStudentFilters] = useState<StudentFilters>({
     page: 1,
     page_size: 20,
@@ -108,6 +109,24 @@ export function StudentsPage() {
         error instanceof Error ? error.message : "Gagal membuat dataset.",
       );
     }
+  }
+
+  function addUploadFiles(list: FileList | null) {
+    const files = Array.from(list ?? []);
+    const notebooks = files.filter((file) => file.name.toLowerCase().endsWith(".ipynb"));
+    setUploadSummary(null);
+    setActionError(
+      notebooks.length === files.length
+        ? null
+        : "Hanya file .ipynb yang dapat diunggah.",
+    );
+    setUploadFiles(notebooks);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    addUploadFiles(event.dataTransfer.files);
   }
 
   async function handleUpload() {
@@ -266,19 +285,44 @@ export function StudentsPage() {
             <p className="muted">
               Pilih satu atau beberapa file .ipynb untuk {selected.name}. File rusak dilewati tanpa menghentikan batch.
             </p>
-            <label className="field">
-              <span className="field__label">File notebook</span>
-              <input
-                className="field__control"
-                type="file"
-                accept=".ipynb,.IPYNB"
-                multiple
-                onChange={(event) => {
-                  setUploadSummary(null);
-                  setUploadFiles(Array.from(event.target.files ?? []));
-                }}
-              />
-            </label>
+            <div
+              className={`upload-dropzone ${isDragging ? "upload-dropzone--active" : ""}`}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragOver={(event) => event.preventDefault()}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+            >
+              <p className="upload-dropzone__title">Tarik file notebook ke sini</p>
+              <p className="muted">
+                Format .ipynb, bisa lebih dari satu file. File rusak dilewati.
+              </p>
+              <label className="button">
+                Pilih file
+                <input
+                  className="visually-hidden"
+                  type="file"
+                  aria-label="File notebook"
+                  accept=".ipynb,.IPYNB"
+                  multiple
+                  onChange={(event) => addUploadFiles(event.target.files)}
+                />
+              </label>
+            </div>
+
+            {uploadFiles.length > 0 && (
+              <ul className="file-list" aria-label="File notebook dipilih">
+                {uploadFiles.map((file) => (
+                  <li key={`${file.name}-${file.size}-${file.lastModified}`}>
+                    <span className="file-list__name">{file.name}</span>
+                    <span className="file-list__size">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
             <div className="panel__actions">
               <button
                 type="button"
@@ -447,7 +491,7 @@ export function StudentsPage() {
                       {studentPage.items.map((student) => (
                         <tr key={student.id}>
                           <td>{student.nim}</td>
-                          <td>{student.tipe}</td>
+                          <td><span className={`badge badge--${student.tipe.toLowerCase()}`}>{student.tipe}</span></td>
                           <td>{student.q1_available ? "Tersedia" : "Kosong"}</td>
                           <td>{student.q2_available ? "Tersedia" : "Kosong"}</td>
                           <td>{student.q3_available ? "Tersedia" : "Kosong"}</td>

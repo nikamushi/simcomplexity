@@ -47,7 +47,7 @@ export function AboutPage() {
         <p className="muted">Hanya enam kelompok yang dibuat: A1_Q1 sampai A2_Q3.</p>
       </article>
 
-      <article className="panel panel--error">
+      <article className="panel panel--warning">
         <h2>Batasan interpretasi</h2>
         <ul className="dialog__list">
           <li>Similarity bukan ukuran kebenaran jawaban atau pemahaman mahasiswa.</li>

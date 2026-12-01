@@ -58,6 +58,15 @@ export function ComparisonPage() {
 
   useEffect(() => setPage(1), [search, sort, type, question, analysisId]);
 
+  useEffect(() => {
+    if (!selected) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelected(null);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [selected]);
+
   async function openPair(pair: Pair) {
     if (!analysisId) return;
     try {
@@ -114,6 +123,12 @@ export function ComparisonPage() {
         </label>
       </div>
 
+      {!loading && !error && (
+        <p className="muted">
+          {filtered.length} pasangan pada kelompok {type}_{question}.
+        </p>
+      )}
+
       {loading && <p className="muted" role="status">Memuat pasangan...</p>}
       {error && <div className="panel panel--error" role="alert"><p>{error}</p></div>}
 
@@ -128,7 +143,18 @@ export function ComparisonPage() {
             <tbody>
               {visible.map((pair) => (
                 <tr key={pair.pair_id}>
-                  <td>{pair.rank}</td><td>{pair.nim_left}</td><td>{pair.nim_right}</td><td>{pair.similarity.toFixed(6)}</td>
+                  <td>{pair.rank}</td><td>{pair.nim_left}</td><td>{pair.nim_right}</td>
+                  <td>
+                    <div className="similarity-cell">
+                      <span className="similarity-value">{pair.similarity.toFixed(6)}</span>
+                      <span className="similarity-bar" aria-hidden="true">
+                        <span
+                          className="similarity-bar__fill"
+                          style={{ width: `${Math.min(100, Math.max(0, pair.similarity * 100))}%` }}
+                        />
+                      </span>
+                    </div>
+                  </td>
                   <td><button type="button" className="text-button" onClick={() => void openPair(pair)}>Detail</button></td>
                 </tr>
               ))}
@@ -146,17 +172,39 @@ export function ComparisonPage() {
       )}
 
       {selected && (
-        <section className="comparison-detail" aria-label="Detail pasangan">
-          <button type="button" className="text-button detail-close" onClick={() => setSelected(null)}>Tutup</button>
-          <div className="comparison-meta">
-            <p><strong>Kelompok:</strong> {selected.group_id}</p>
-            <p><strong>Similarity:</strong> {selected.similarity.toFixed(6)}</p>
-          </div>
-          <div className="answer-comparison-grid">
-            <article className="answer-detail"><h3>{selected.nim_left}</h3><p>{selected.answer_left || "Jawaban kosong"}</p></article>
-            <article className="answer-detail"><h3>{selected.nim_right}</h3><p>{selected.answer_right || "Jawaban kosong"}</p></article>
-          </div>
-        </section>
+        <div
+          className="comparison-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelected(null);
+          }}
+        >
+          <section
+            className="comparison-detail"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Detail pasangan"
+          >
+            <div className="comparison-header">
+              <h2>Detail pasangan</h2>
+              <button
+                type="button"
+                className="text-button"
+                autoFocus
+                onClick={() => setSelected(null)}
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="comparison-meta">
+              <p><strong>Kelompok:</strong> {selected.group_id}</p>
+              <p><strong>Similarity:</strong> {selected.similarity.toFixed(6)}</p>
+            </div>
+            <div className="answer-comparison-grid">
+              <article className="answer-detail"><h3>{selected.nim_left}</h3><p>{selected.answer_left || "Jawaban kosong"}</p></article>
+              <article className="answer-detail"><h3>{selected.nim_right}</h3><p>{selected.answer_right || "Jawaban kosong"}</p></article>
+            </div>
+          </section>
+        </div>
       )}
     </section>
   );

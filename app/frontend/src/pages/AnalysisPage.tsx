@@ -105,7 +105,7 @@ export function AnalysisPage() {
           </select>
         </label>
         <div className="panel__actions">
-          <button type="button" className="button" disabled={!datasetId || loading} onClick={() => void handleValidate()}>
+          <button type="button" className="button button--secondary" disabled={!datasetId || loading} onClick={() => void handleValidate()}>
             Validasi dataset
           </button>
           <button type="button" className="button button--primary" disabled={!validation?.ready || loading} onClick={() => void handleRun()}>

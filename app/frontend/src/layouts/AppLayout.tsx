@@ -26,6 +26,14 @@ export function AppLayout() {
       >
         {menuOpen ? "Tutup menu" : "Menu"}
       </button>
+      {menuOpen && (
+        <button
+          type="button"
+          className="nav-scrim"
+          aria-label="Tutup navigasi"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
       <aside id="app-sidebar" className={`app-sidebar ${menuOpen ? "app-sidebar--open" : ""}`}>
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -43,6 +51,7 @@ export function AppLayout() {
               key={item.to}
               to={item.to}
               end={item.end}
+              onClick={() => setMenuOpen(false)}
               className={({ isActive }) =>
                 isActive ? "nav-link nav-link--active" : "nav-link"
               }

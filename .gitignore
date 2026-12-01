@@ -6,6 +6,7 @@
 /docs/agents/
 /skills-lock.json
 /.scratch/
+/.playwright-mcp/
 
 # Python
 __pycache__/
