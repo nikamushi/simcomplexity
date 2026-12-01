@@ -23,7 +23,7 @@ def test_create_dataset_returns_metadata(client):
     assert body["file_count"] == 0
     assert body["student_count"] == 0
     assert len(body["id"]) == 36
-    assert datetime.fromisoformat(body["created_at"]) is not None
+    assert datetime.fromisoformat(body["created_at"].replace("Z", "+00:00")) is not None
 
 
 def test_list_datasets_returns_newest_first(client):
